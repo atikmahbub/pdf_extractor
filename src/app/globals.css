@@ -1,26 +1,157 @@
 @import "tailwindcss";
 
+/**
+ * The app chrome is deliberately light-only: the canvas renders a sheet of
+ * paper, and dark UI wrapped around a white page reads as a bug rather than a
+ * theme. `color-scheme: light` pins form controls so inputs stay legible for
+ * users whose OS is set to dark.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  --ink: #0f172a;
+  --ink-soft: #475569;
+  --ink-faint: #94a3b8;
+  --line: #e2e8f0;
+  --surface: #ffffff;
+  --canvas: #eef1f6;
+  --accent: #6d5dfc;
+  --accent-soft: #f0edff;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-inter);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/**
+ * These must live in @layer base. Tailwind v4 puts its utilities in a cascade
+ * layer, and *unlayered* rules always beat layered ones regardless of
+ * specificity -- an unlayered `button { color: inherit }` silently defeats
+ * every `text-white` on a button, which is how the export button lost its
+ * label.
+ */
+@layer base {
+  input,
+  textarea,
+  select {
+    color: inherit;
+    font: inherit;
+  }
+  button {
+    font: inherit;
+  }
+}
+
+/* The paper backdrop: a subtle grid keeps the page from floating in a void. */
+.canvas-bg {
+  background-color: #e9edf5;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(109, 93, 252, .10), transparent 26%),
+    radial-gradient(circle at 82% 80%, rgba(14, 165, 233, .08), transparent 25%),
+    radial-gradient(circle at 1px 1px, rgba(15, 23, 42, 0.045) 1px, transparent 0);
+  background-size: auto, auto, 22px 22px;
+}
+
+.editor-header { background: rgba(255,255,255,.86); backdrop-filter: blur(18px); box-shadow: 0 1px 0 rgba(15,23,42,.04); z-index: 10; }
+.mode-switch { display:flex; gap:3px; padding:4px; border:1px solid #e2e8f0; border-radius:12px; background:#f5f7fb; }
+.mode-switch button { padding:6px 11px; border-radius:8px; color:#64748b; font-size:12px; font-weight:600; transition:all .18s ease; }
+.mode-switch button.active { color:#312e81; background:white; box-shadow:0 2px 8px rgba(15,23,42,.09), 0 0 0 1px rgba(109,93,252,.12); }
+.export-button { background:linear-gradient(135deg,#6d5dfc,#5546df); box-shadow:0 8px 20px -8px rgba(79,70,229,.65); }
+.export-button:hover { transform:translateY(-1px); box-shadow:0 12px 24px -9px rgba(79,70,229,.7); }
+.inspector-panel { box-shadow:-12px 0 32px rgba(15,23,42,.035); }
+
+.doc-page {
+  transition: box-shadow 160ms ease;
+}
+
+/* A block being edited should feel touchable before it is clicked. */
+.doc-page [data-atom]:hover {
+  outline: 1px solid rgba(99, 102, 241, 0.28);
+  outline-offset: 2px;
+}
+
+/* Range inputs, restyled once rather than per-instance. */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+}
+
+input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type="color"]::-webkit-color-swatch {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 240ms ease both;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 33%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.65),
+    transparent
+  );
+  animation: sweep 1.4s ease-in-out infinite;
 }
