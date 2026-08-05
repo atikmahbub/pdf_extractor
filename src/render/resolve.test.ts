@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Block, Theme } from "@/schema/document";
-import { resolvedAlign, resolvedWeight, snapWeight } from "./BlockView";
+import {
+  headerDividerDecoration,
+  resolvedAlign,
+  resolvedWeight,
+  snapWeight,
+} from "./BlockView";
 
 /**
  * Weight and alignment each exist at two levels -- measured per block, and
@@ -74,5 +79,37 @@ describe("resolvedAlign", () => {
   it("returns to per-block alignment when the override is cleared", () => {
     const t = theme({ alignOverride: null });
     expect(resolvedAlign(block({ align: "right" }), t)).toBe("right");
+  });
+});
+
+describe("headerDividerDecoration", () => {
+  it("reconstructs the first-page résumé rule even when the tagline imports as a paragraph", () => {
+    const tagline = Block.parse({
+      id: "tagline",
+      type: "paragraph",
+      sourcePage: 0,
+      runs: [
+        {
+          text: "Full-Stack Engineer • React & Next.js • AI Agent Development • Web3",
+        },
+      ],
+      style: { fontSizePt: 11, color: "#2e75b6" },
+    });
+
+    expect(headerDividerDecoration(tagline, "#2e75b6")).toMatchObject({
+      borderBottom: "1.5px solid #2e75b6",
+    });
+  });
+
+  it("does not add a résumé rule to an ordinary later-page bullet line", () => {
+    const later = Block.parse({
+      id: "later",
+      type: "paragraph",
+      sourcePage: 1,
+      runs: [{ text: "Architecture • Delivery • Technical leadership" }],
+      style: { fontSizePt: 11 },
+    });
+
+    expect(headerDividerDecoration(later, "#111827")).toEqual({});
   });
 });

@@ -73,7 +73,7 @@ describe("paginate", () => {
     expect(buildAtomPageIndex(r)).toEqual({ a: 0, b: 1 });
   });
 
-  it("preserves an authored source-page boundary even when content could pull up", () => {
+  it("reflows across source-page boundaries when content fits", () => {
     const first = atom({ id: "experience" });
     const skills = atom({ id: "skills" });
     skills.block = { ...skills.block, sourcePage: 1 };
@@ -83,8 +83,8 @@ describe("paginate", () => {
       opts(100),
     );
 
-    expect(buildAtomPageIndex(r)).toEqual({ experience: 0, skills: 1 });
-    expect(r.pageCount).toBe(2);
+    expect(buildAtomPageIndex(r)).toEqual({ experience: 0, skills: 0 });
+    expect(r.pageCount).toBe(1);
   });
 
   it("drops the leading gap when an atom lands at the top of a page", () => {

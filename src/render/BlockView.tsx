@@ -62,7 +62,12 @@ export function headerDividerDecoration(
   const text = blockText(block).trim();
   const isHeaderSubtitle =
     block.sourcePage === 0 &&
-    block.type === "heading" &&
+    // Small identity/tagline rows are sometimes classified as paragraphs by
+    // the importer even though their full-width vector rule marks them as a
+    // résumé header. The visual pattern is more reliable than the semantic
+    // block type here.
+    block.type !== "list-item" &&
+    block.type !== "spacer" &&
     block.style.fontSizePt <= 14 &&
     text.includes("•") &&
     text.length >= 24;

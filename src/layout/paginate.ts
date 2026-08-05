@@ -90,15 +90,6 @@ export function paginate(
     const atom = atoms[i];
     const m = heights[atom.id];
 
-    // A PDF page boundary is authored layout, not spare whitespace. When the
-    // source starts a new page (for example SKILLS on page 2), do not pull that
-    // content upward merely because the editable rebuild happens to be more
-    // compact than the original font metrics.
-    if (lineOffset === 0 && atom.block.sourcePage > pages.length) {
-      if (current.length > 0) flush();
-      while (pages.length < atom.block.sourcePage) flush();
-    }
-
     // An unmeasured atom contributes nothing rather than crashing the layout;
     // the measurement pass will re-run and correct it.
     if (!m) {

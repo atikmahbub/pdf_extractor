@@ -42,7 +42,9 @@ interface Props {
 export function Editor({ initialDoc, sourceFile, onClose }: Props) {
   const [doc, setDoc] = useState<PdfDoc>(initialDoc);
   const originalTheme = useRef<Theme>(initialDoc.theme);
-  const [scale, setScale] = useState(0.85);
+  const [scale, setScale] = useState(1);
+  const canvasRef = useRef<HTMLElement>(null);
+  const initialZoomApplied = useRef(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<AutoFitCandidate[]>([]);
   const [computing, startComputing] = useTransition();
@@ -56,6 +58,25 @@ export function Editor({ initialDoc, sourceFile, onClose }: Props) {
   const autoFitAttempted = useRef(false);
 
   const { layout, ready, evaluate } = useLayout(doc);
+
+  const fitCanvas = useCallback(() => {
+    const host = canvasRef.current;
+    if (!host || !layout) return;
+    const horizontalRoom = host.clientWidth - 96;
+    const verticalRoom = host.clientHeight - 72;
+    const widthScale = horizontalRoom / layout.pageBox.pageWidth;
+    const heightScale = verticalRoom / layout.pageBox.pageHeight;
+    // Prefer a readable width fit. On shorter screens, avoid opening with most
+    // of the page below the fold, but never shrink to an unusable thumbnail.
+    const fitted = Math.min(widthScale, Math.max(heightScale, widthScale * 0.82));
+    setScale(Math.max(0.45, Math.min(1.2, fitted)));
+  }, [layout]);
+
+  useEffect(() => {
+    if (!ready || !layout || initialZoomApplied.current) return;
+    initialZoomApplied.current = true;
+    requestAnimationFrame(fitCanvas);
+  }, [ready, layout, fitCanvas]);
 
   // Exposed for the fidelity test, which asserts the exported PDF matches the
   // canvas. It publishes the exact object the export sends -- anything else and
@@ -231,101 +252,71 @@ export function Editor({ initialDoc, sourceFile, onClose }: Props) {
 
   return (
     <div className="editor-shell flex h-screen flex-col bg-[var(--surface)]">
-      <header className="editor-header flex h-16 shrink-0 items-center gap-3 border-b border-[var(--line)] px-5">
-        <button
-          type="button"
-          onClick={onClose}
-          title="Open a different PDF"
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-faint)] transition hover:bg-slate-100 hover:text-[var(--ink)]"
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-        </button>
-
-        <div className="min-w-0">
-          <input
-            value={doc.title}
-            onChange={(e) => setDoc((d) => ({ ...d, title: e.target.value }))}
-            className="w-56 truncate rounded-md px-1.5 py-0.5 text-[15px] font-medium outline-none transition hover:bg-slate-50 focus:bg-slate-50"
-          />
-          <p className="px-1.5 text-[11px] text-[var(--ink-faint)]">
-            {doc.blocks.length} blocks · from {doc.source.pageCount} page
-            {doc.source.pageCount === 1 ? "" : "s"}
-          </p>
+      <header className="editor-header flex h-[72px] shrink-0 items-center gap-4 border-b border-white/70 px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[linear-gradient(145deg,#7567ff,#4f46d8)] text-white shadow-[0_8px_20px_-8px_rgba(79,70,229,.75)]">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg>
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] font-semibold text-[var(--ink)]">Reflow</span>
+              <span className="h-3 w-px bg-slate-200" />
+              <input
+                value={doc.title}
+                onChange={(event) => setDoc((current) => ({ ...current, title: event.target.value }))}
+                className="w-40 truncate rounded-md bg-transparent px-1 py-0.5 text-[13px] font-medium text-[var(--ink-soft)] outline-none transition hover:bg-white/70 focus:bg-white sm:w-52"
+                title="Rename document"
+              />
+            </div>
+            <p className="px-1 text-[10.5px] text-[var(--ink-faint)]">
+              {doc.blocks.length} editable blocks · {doc.source.pageCount} source page{doc.source.pageCount === 1 ? "" : "s"}
+            </p>
+          </div>
         </div>
 
-        <div className="mx-2 h-6 w-px bg-[var(--line)]" />
-
-        {sourceFile && <div className="mode-switch" aria-label="Preview mode">
-          <button type="button" onClick={() => setViewMode("original")} className={viewMode === "original" ? "active" : ""}>Original design</button>
-          <button type="button" onClick={() => setViewMode("edit")} className={viewMode === "edit" ? "active" : ""}>Edit text</button>
-        </div>}
-
-        <label className="flex items-center gap-2 text-[13px] text-[var(--ink-soft)]">
-          Fit to
-          <select
-            value={doc.targetPages}
-            onChange={(e) =>
-              setDoc((d) => ({ ...d, targetPages: Number(e.target.value) }))
-            }
-            className="rounded-lg border border-[var(--line)] bg-white px-2 py-1.5 text-[13px]"
-          >
-            {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
-              <option key={n} value={n}>
-                {n} page{n === 1 ? "" : "s"}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex items-center gap-2 text-[13px] text-[var(--ink-soft)]">
-          Paper
-          <select
-            value={doc.pageSize}
-            onChange={(e) =>
-              setDoc((d) => ({
-                ...d,
-                pageSize: e.target.value as PdfDoc["pageSize"],
-              }))
-            }
-            className="rounded-lg border border-[var(--line)] bg-white px-2 py-1.5 text-[13px]"
-          >
-            <option value="SOURCE">Original</option>
-            <option value="A4">A4</option>
-            <option value="LETTER">Letter</option>
-          </select>
-        </label>
+        {sourceFile && (
+          <div className="mode-switch ml-1" aria-label="Preview mode">
+            <button type="button" onClick={() => setViewMode("original")} className={viewMode === "original" ? "active" : ""}>Original</button>
+            <button type="button" onClick={() => setViewMode("edit")} className={viewMode === "edit" ? "active" : ""}>Edit</button>
+          </div>
+        )}
 
         <div className="ml-auto flex items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-2 py-1">
-            <button
-              type="button"
-              onClick={() => setScale((s) => Math.max(0.35, s - 0.1))}
-              className="px-1 text-[var(--ink-faint)] hover:text-[var(--ink)]"
-            >
-              −
-            </button>
-            <span className="w-9 text-center font-mono text-[11px] tabular-nums text-[var(--ink-soft)]">
-              {Math.round(scale * 100)}%
-            </span>
-            <button
-              type="button"
-              onClick={() => setScale((s) => Math.min(2, s + 0.1))}
-              className="px-1 text-[var(--ink-faint)] hover:text-[var(--ink)]"
-            >
-              +
-            </button>
+          <button type="button" onClick={onClose} className="toolbar-button hidden sm:flex" title="Discard this document and open another PDF">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>New PDF</span>
+          </button>
+
+          <div className="zoom-control hidden items-center md:flex">
+            <button type="button" onClick={() => setScale((current) => Math.max(0.35, current - 0.1))} aria-label="Zoom out">−</button>
+            <button type="button" onClick={fitCanvas} className="zoom-value" title="Fit page to workspace">{Math.round(scale * 100)}%</button>
+            <button type="button" onClick={() => setScale((current) => Math.min(2, current + 0.1))} aria-label="Zoom in">+</button>
+          </div>
+
+          <div className="toolbar-select hidden lg:flex">
+            <span>Pages</span>
+            <select value={doc.targetPages} onChange={(event) => setDoc((current) => ({ ...current, targetPages: Number(event.target.value) }))}>
+              {[1, 2, 3, 4, 5, 6, 8, 10].map((count) => <option key={count} value={count}>{count}</option>)}
+            </select>
+          </div>
+
+          <div className="toolbar-select hidden xl:flex">
+            <span>Paper</span>
+            <select value={doc.pageSize} onChange={(event) => setDoc((current) => ({ ...current, pageSize: event.target.value as PdfDoc["pageSize"] }))}>
+              <option value="SOURCE">Original</option>
+              <option value="A4">A4</option>
+              <option value="LETTER">Letter</option>
+            </select>
           </div>
 
           {sourceFile && viewMode === "edit" && (
             <button
               type="button"
               onClick={() => setCompare((c) => !c)}
-              className={`rounded-lg border px-3 py-1.5 text-[13px] font-medium transition ${
+              className={`toolbar-button ${
                 compare
-                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
-                  : "border-[var(--line)] text-[var(--ink-soft)] hover:border-[var(--ink-faint)]"
+                  ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                  : ""
               }`}
             >
               Compare
@@ -336,9 +327,9 @@ export function Editor({ initialDoc, sourceFile, onClose }: Props) {
             type="button"
             onClick={viewMode === "original" ? downloadOriginal : exportPdf}
             disabled={viewMode === "edit" && (!layout || exporting)}
-            className="export-button rounded-xl px-4 py-2 text-[13px] font-semibold text-white transition disabled:opacity-40"
+            className="export-button rounded-[11px] px-4 py-2.5 text-[12px] font-semibold text-white transition disabled:opacity-40"
           >
-            {viewMode === "original" ? "Download original" : exporting ? "Exporting…" : "Export edited PDF"}
+            {viewMode === "original" ? "Download" : exporting ? "Exporting…" : "Export PDF"}
           </button>
         </div>
       </header>
@@ -401,10 +392,10 @@ export function Editor({ initialDoc, sourceFile, onClose }: Props) {
 
       <div className="flex min-h-0 flex-1">
         {viewMode === "original" && sourceFile ? (
-          <main className="min-h-0 flex-1 overflow-hidden">
+          <main ref={canvasRef} className="min-h-0 flex-1 overflow-hidden">
             <OriginalView file={sourceFile} scale={scale} embedded />
           </main>
-        ) : <main className="canvas-bg min-h-0 flex-1 overflow-auto p-10">
+        ) : <main ref={canvasRef} className="canvas-bg min-h-0 flex-1 overflow-auto p-8 lg:p-10">
           {!ready && (
             <p className="text-center text-[13px] text-[var(--ink-faint)]">
               Preparing fonts…
@@ -430,7 +421,7 @@ export function Editor({ initialDoc, sourceFile, onClose }: Props) {
           </div>
         )}
 
-        {viewMode === "edit" && <aside className="inspector-panel flex w-[300px] shrink-0 flex-col overflow-auto border-l border-[var(--line)] bg-white">
+        {viewMode === "edit" && <aside className="inspector-panel flex w-[310px] shrink-0 flex-col overflow-auto border-l border-white/80 bg-white/90 backdrop-blur-xl">
           {selectedBlock ? (
             <BlockControls
               block={selectedBlock}
@@ -440,10 +431,13 @@ export function Editor({ initialDoc, sourceFile, onClose }: Props) {
               onClear={() => setSelected(null)}
             />
           ) : (
-            <p className="border-b border-[var(--line)] px-5 py-4 text-[12px] leading-relaxed text-[var(--ink-faint)]">
-              Click any text on the page to edit it in place, or select a block
-              to hide it.
-            </p>
+            <div className="m-4 rounded-2xl border border-indigo-100 bg-[linear-gradient(145deg,#f8f7ff,#f1f6ff)] p-4">
+              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-indigo-500 shadow-sm ring-1 ring-indigo-100">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m4 4 7.5 16 2.2-6.3L20 11.5 4 4Z"/></svg>
+              </div>
+              <p className="text-[12px] font-semibold text-slate-700">Edit directly on the page</p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-slate-500">Click any text block to reveal its controls, then type right in the document.</p>
+            </div>
           )}
 
           <Inspector

@@ -28,6 +28,7 @@ export function SelectionToolbar({ selection, runs, onFormat }: Props) {
 
   const isBold = rangeHasStyle(runs, start, end, (r) => r.bold);
   const isItalic = rangeHasStyle(runs, start, end, (r) => r.italic);
+  const selectedColor = colorForRange(runs, start, end) ?? "#111827";
   const selectedHref = hrefForRange(runs, start, end);
   const [href, setHref] = useState(selectedHref ?? "");
   useEffect(() => setHref(selectedHref ?? ""), [selectedHref, start, end]);
@@ -38,7 +39,7 @@ export function SelectionToolbar({ selection, runs, onFormat }: Props) {
   };
 
   const top = Math.max(8, rect.top - 44);
-  const left = Math.max(8, Math.min(rect.left + rect.width / 2 - 210, window.innerWidth - 430));
+  const left = Math.max(8, Math.min(rect.left + rect.width / 2 - 230, window.innerWidth - 470));
 
   return (
     <div
@@ -84,6 +85,24 @@ export function SelectionToolbar({ selection, runs, onFormat }: Props) {
       >
         <span style={{ fontStyle: "italic", fontFamily: "Georgia, serif" }}>I</span>
       </Button>
+
+      <label
+        className="relative flex h-7 w-7 cursor-pointer items-center justify-center rounded text-slate-200 transition hover:bg-slate-700"
+        title="Change selected text colour"
+      >
+        <span className="text-[13px] font-semibold">A</span>
+        <span
+          className="absolute bottom-1 left-1.5 right-1.5 h-0.5 rounded-full"
+          style={{ backgroundColor: selectedColor }}
+        />
+        <input
+          type="color"
+          value={selectedColor}
+          onChange={(event) => onFormat({ color: event.target.value })}
+          aria-label="Selected text colour"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </label>
 
       <span className="mx-1 h-4 w-px bg-slate-700" />
 
@@ -135,6 +154,20 @@ function hrefForRange(runs: TextRun[], start: number, end: number): string | und
   for (const run of runs) {
     const runEnd = offset + run.text.length;
     if (runEnd > start && offset < end && run.href) return run.href;
+    offset = runEnd;
+  }
+  return undefined;
+}
+
+function colorForRange(
+  runs: TextRun[],
+  start: number,
+  end: number,
+): string | undefined {
+  let offset = 0;
+  for (const run of runs) {
+    const runEnd = offset + run.text.length;
+    if (runEnd > start && offset < end && run.color) return run.color;
     offset = runEnd;
   }
   return undefined;

@@ -85,14 +85,18 @@ export async function extractPdf(data: Uint8Array): Promise<{
         // A non-zero `b`/`c` or a slanted `a`/`d` ratio indicates synthetic
         // italic on fonts that do not name themselves italic.
         skewed: Math.abs(a / (d || 1) - 1) > 0.02,
-        color: colorForRange(glyphColors, glyphCursor, item.str.length),
+        color: colorForRange(
+          glyphColors,
+          glyphCursor,
+          visibleCharacterCount(item.str),
+        ),
         href: linkAt(links, e, viewport.height - f, item.width, fontSize),
         page: pageNo - 1,
         pageWidth: viewport.width,
         pageHeight: viewport.height,
       });
 
-      glyphCursor += item.str.length;
+      glyphCursor += visibleCharacterCount(item.str);
     }
   }
 
@@ -231,8 +235,34 @@ async function inspectOperators(page: {
         // colour onto the wrong words (most visibly, a blue link colour lands
         // on the first line of the following black paragraph).
         const sequence = Array.isArray(args[0]) ? args[0] : [];
-        const glyphs = sequence.filter((entry) => typeof entry !== "number").length || 1;
-        for (let g = 0; g < glyphs; g++) colors.push(current);
+        const glyphs = sequence.filter((entry) => typeof entry !== "number");
+
+        // One PDF glyph is not necessarily one text-content character. Fonts
+        // commonly encode ligatures such as "fi" as a single glyph whose
+        // unicode value expands to two characters. Counting that glyph once
+        // makes the colour cursor drift, so a blue URL can colour a later
+        // black heading. Mirror the unicode expansion used by pdf.js instead.
+        if (glyphs.length === 0) {
+          colors.push(current);
+        } else {
+          for (const glyph of glyphs) {
+            const unicode =
+              glyph && typeof glyph === "object" && "unicode" in glyph
+                ? (glyph as { unicode?: unknown }).unicode
+                : undefined;
+            if (typeof unicode === "string") {
+              // Text content synthesises spaces from positioning and PDF
+              // operators may also contain explicit space glyphs. Neither
+              // carries useful ink, and counting only one side makes every
+              // subsequent colour drift. Align on visible characters only.
+              for (const character of unicode) {
+                if (!/\s/u.test(character)) colors.push(current);
+              }
+            } else {
+              colors.push(current);
+            }
+          }
+        }
       }
     }
     return { glyphColors: colors, graphicsCount };
@@ -244,6 +274,12 @@ async function inspectOperators(page: {
 }
 
 const DEFAULT_INK = "#111827";
+
+/** Colour alignment ignores whitespace because pdf.js can synthesize it from
+ * glyph positioning even when the PDF has no corresponding painted glyph. */
+function visibleCharacterCount(text: string): number {
+  return Array.from(text).filter((character) => !/\s/u.test(character)).length;
+}
 
 /** The dominant colour across a run's glyphs, so one stray glyph cannot win. */
 function colorForRange(

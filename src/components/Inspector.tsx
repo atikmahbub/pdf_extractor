@@ -21,7 +21,14 @@ export function Inspector({ doc, onTheme, onReset, dirty }: Props) {
   const t = doc.theme;
 
   return (
-    <div className="space-y-7 p-5">
+    <div className="space-y-4 px-4 pb-6">
+      <div className="sticky top-0 z-[2] -mx-4 mb-1 flex items-center justify-between border-b border-slate-100 bg-white/90 px-5 py-4 backdrop-blur-xl">
+        <div>
+          <p className="text-[13px] font-semibold text-[var(--ink)]">Document style</p>
+          <p className="mt-0.5 text-[10.5px] text-[var(--ink-faint)]">Global design controls</p>
+        </div>
+        {dirty && <span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold uppercase tracking-[.08em] text-amber-700 ring-1 ring-amber-200">Modified</span>}
+      </div>
       <Group title="Type">
         <Row label="Font">
           <select
@@ -202,7 +209,7 @@ export function Inspector({ doc, onTheme, onReset, dirty }: Props) {
         <button
           type="button"
           onClick={onReset}
-          className="w-full rounded-lg border border-[var(--line)] px-3 py-2 text-[13px] font-medium text-[var(--ink-soft)] transition hover:border-[var(--ink-faint)] hover:text-[var(--ink)]"
+          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[12px] font-semibold text-slate-600 shadow-sm transition hover:border-indigo-200 hover:text-indigo-700"
         >
           Reset to original
         </button>
@@ -219,8 +226,8 @@ function Group({
   children: React.ReactNode;
 }) {
   return (
-    <section>
-      <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[var(--ink-faint)]">
+    <section className="control-card rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_-22px_rgba(15,23,42,.5)]">
+      <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
         {title}
       </h3>
       <div className="space-y-3.5">{children}</div>

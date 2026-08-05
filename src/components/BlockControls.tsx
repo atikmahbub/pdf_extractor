@@ -51,22 +51,23 @@ export function BlockControls({
   const weightShifted = theme.weightDelta !== 0;
 
   return (
-    <div className="border-b border-[var(--line)] p-5">
+    <div className="m-4 mb-2 rounded-2xl border border-indigo-100 bg-[linear-gradient(160deg,#ffffff,#f8f7ff)] p-4 shadow-[0_12px_30px_-24px_rgba(79,70,229,.45)]">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-[var(--ink-faint)]">
-          {block.type.replace("-", " ")}
-        </h3>
+        <div>
+          <span className="rounded-full bg-indigo-50 px-2 py-1 text-[9px] font-bold uppercase tracking-[.1em] text-indigo-600 ring-1 ring-indigo-100">Selected</span>
+          <h3 className="mt-2 text-[12px] font-semibold capitalize text-slate-700">{block.type.replace("-", " ")} block</h3>
+        </div>
         <button
           type="button"
           onClick={onClear}
-          className="text-[var(--ink-faint)] transition hover:text-[var(--ink)]"
+          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[var(--ink-faint)] shadow-sm ring-1 ring-slate-200 transition hover:text-[var(--ink)]"
           title="Deselect"
         >
           ×
         </button>
       </div>
 
-      <p className="mb-4 line-clamp-2 text-[12.5px] leading-snug text-[var(--ink-soft)]">
+      <p className="mb-4 line-clamp-2 rounded-xl bg-white/80 px-3 py-2 text-[11.5px] leading-relaxed text-[var(--ink-soft)] ring-1 ring-slate-100">
         {blockText(block) || "(empty)"}
       </p>
 
@@ -210,7 +211,7 @@ export function BlockControls({
       <button
         type="button"
         onClick={onToggleHidden}
-        className="mt-1 w-full rounded-lg border border-[var(--line)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink-soft)] transition hover:border-[var(--ink-faint)] hover:text-[var(--ink)]"
+        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[12px] font-semibold text-slate-600 shadow-sm transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
       >
         {block.hidden ? "Show block" : "Hide block"}
       </button>
