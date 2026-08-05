@@ -160,6 +160,8 @@ export function findAutoFitCandidates(
   base: Theme,
   targetPages: number,
   evaluate: (theme: Theme) => PaginationResult,
+  accepts: (result: PaginationResult) => boolean = (result) =>
+    result.pageCount <= targetPages,
 ): AutoFitCandidate[] {
   const out: AutoFitCandidate[] = [];
 
@@ -167,7 +169,7 @@ export function findAutoFitCandidates(
     for (let i = 1; i <= STEPS; i++) {
       const theme = applyStep(base, id, i);
       const result = evaluate(theme);
-      const fits = result.pageCount <= targetPages;
+      const fits = accepts(result);
 
       if (fits) {
         out.push({ id, ...LABELS[id], theme, result, fits, cost: cost(base, theme) });

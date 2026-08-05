@@ -87,6 +87,22 @@ describe("findAutoFitCandidates", () => {
     // Nothing needed to change much, so the cheapest option is nearly free.
     expect(cands[0].cost).toBeLessThan(12);
   });
+
+  it("can fit against a stricter fidelity condition than total page count", () => {
+    const candidates = findAutoFitCandidates(
+      base,
+      2,
+      evaluatorFor(1100),
+      (result) => result.pageCount === 1,
+    );
+
+    expect(candidates.some((candidate) => candidate.fits)).toBe(true);
+    expect(
+      candidates.filter((candidate) => candidate.fits).every(
+        (candidate) => candidate.result.pageCount === 1,
+      ),
+    ).toBe(true);
+  });
 });
 
 describe("findTrimSuggestions", () => {

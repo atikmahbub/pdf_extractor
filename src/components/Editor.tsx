@@ -145,6 +145,55 @@ export function Editor({ initialDoc, sourceFile, onClose }: Props) {
     }));
   }, []);
 
+  const insertBlock = useCallback(
+    (blockId: string, position: "above" | "below") => {
+      const id = `block-${crypto.randomUUID()}`;
+      setDoc((current) => {
+        const index = current.blocks.findIndex((block) => block.id === blockId);
+        if (index < 0) return current;
+
+        const selectedBlock = current.blocks[index];
+        const nearbyBody = current.blocks
+          .slice()
+          .sort(
+            (a, b) =>
+              Math.abs(current.blocks.indexOf(a) - index) -
+              Math.abs(current.blocks.indexOf(b) - index),
+          )
+          .find((block) => block.type === "paragraph");
+        const reference = nearbyBody ?? selectedBlock;
+        const newBlock = {
+          id,
+          type: "paragraph" as const,
+          runs: [
+            {
+              text: "New text block",
+              bold: false,
+              italic: false,
+              sizeRatio: 1,
+              color: reference.style.color,
+            },
+          ],
+          style: {
+            ...reference.style,
+            fontWeight: 400,
+            italic: false,
+            spaceBeforePt: 4,
+            spaceAfterPt: 0,
+          },
+          hidden: false,
+          sourcePage: selectedBlock.sourcePage,
+        };
+        const insertAt = position === "above" ? index : index + 1;
+        const blocks = [...current.blocks];
+        blocks.splice(insertAt, 0, newBlock);
+        return { ...current, blocks };
+      });
+      setSelected(id);
+    },
+    [],
+  );
+
   const atomText = useCallback(
     (id: string) => {
       const b = doc.blocks.find((x) => x.id === id);
@@ -191,7 +240,19 @@ export function Editor({ initialDoc, sourceFile, onClose }: Props) {
 
     const target = doc.source.pageCount;
     if (target < 1 || doc.blocks.length === 0) return;
-    if (layout.pagination.pageCount <= target) {
+    const sourcePageById = new Map(
+      doc.blocks.map((block) => [block.id, block.sourcePage]),
+    );
+    const keepsSourceBoundaries = (pagination: DocLayout["pagination"]) =>
+      pagination.pageCount <= target &&
+      pagination.pages.every((page) =>
+        page.placements.every(
+          (placement) =>
+            page.index <= (sourcePageById.get(placement.atomId) ?? page.index),
+        ),
+      );
+
+    if (keepsSourceBoundaries(layout.pagination)) {
       autoFitAttempted.current = true;
       return;
     }
@@ -202,6 +263,7 @@ export function Editor({ initialDoc, sourceFile, onClose }: Props) {
         doc.theme,
         target,
         (theme) => evaluate(theme).pagination,
+        keepsSourceBoundaries,
       ).find((c) => c.fits);
 
       if (best) {
@@ -428,6 +490,8 @@ export function Editor({ initialDoc, sourceFile, onClose }: Props) {
               theme={doc.theme}
               onStyle={(patch) => setBlockStyle(selectedBlock.id, patch)}
               onToggleHidden={() => toggleBlock(selectedBlock.id)}
+              onInsertAbove={() => insertBlock(selectedBlock.id, "above")}
+              onInsertBelow={() => insertBlock(selectedBlock.id, "below")}
               onClear={() => setSelected(null)}
             />
           ) : (

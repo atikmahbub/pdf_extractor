@@ -34,6 +34,8 @@ interface Props {
   theme: Theme;
   onStyle: (patch: Partial<BlockStyle>) => void;
   onToggleHidden: () => void;
+  onInsertAbove: () => void;
+  onInsertBelow: () => void;
   onClear: () => void;
 }
 
@@ -42,6 +44,8 @@ export function BlockControls({
   theme,
   onStyle,
   onToggleHidden,
+  onInsertAbove,
+  onInsertBelow,
   onClear,
 }: Props) {
   const s = block.style;
@@ -70,6 +74,25 @@ export function BlockControls({
       <p className="mb-4 line-clamp-2 rounded-xl bg-white/80 px-3 py-2 text-[11.5px] leading-relaxed text-[var(--ink-soft)] ring-1 ring-slate-100">
         {blockText(block) || "(empty)"}
       </p>
+
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={onInsertAbove}
+          className="flex items-center justify-center gap-1.5 rounded-xl border border-indigo-100 bg-white px-2 py-2 text-[11px] font-semibold text-indigo-600 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50"
+        >
+          <InsertIcon direction="up" />
+          Add above
+        </button>
+        <button
+          type="button"
+          onClick={onInsertBelow}
+          className="flex items-center justify-center gap-1.5 rounded-xl border border-indigo-100 bg-white px-2 py-2 text-[11px] font-semibold text-indigo-600 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50"
+        >
+          <InsertIcon direction="down" />
+          Add below
+        </button>
+      </div>
 
       <Field label="Alignment">
         <div className="flex gap-1">
@@ -216,6 +239,23 @@ export function BlockControls({
         {block.hidden ? "Show block" : "Hide block"}
       </button>
     </div>
+  );
+}
+
+function InsertIcon({ direction }: { direction: "up" | "down" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-3.5 w-3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 7v10M7 12h10" />
+      <path d={direction === "up" ? "m8 5 4-3 4 3" : "m8 19 4 3 4-3"} />
+    </svg>
   );
 }
 

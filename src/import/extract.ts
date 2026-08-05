@@ -62,7 +62,7 @@ export async function extractPdf(data: Uint8Array): Promise<{
 
       // transform = [a, b, c, d, e, f]; e/f translate, d is the vertical scale
       // which equals the rendered font size.
-      const [a, , , d, e, f] = item.transform;
+      const [a, b, c, d, e, f] = item.transform;
       const fontSize = Math.abs(d) || item.height || 10;
       const styles = content.styles as
         | Record<string, { fontFamily?: string; ascent?: number }>
@@ -82,9 +82,13 @@ export async function extractPdf(data: Uint8Array): Promise<{
         fontName: fontNames.get(key) ?? key,
         fontFamily: style?.fontFamily ?? "",
         fontSize,
-        // A non-zero `b`/`c` or a slanted `a`/`d` ratio indicates synthetic
-        // italic on fonts that do not name themselves italic.
-        skewed: Math.abs(a / (d || 1) - 1) > 0.02,
+        // Some PDF generators use a regular font and shear its text matrix to
+        // draw italics, so the font name contains no "Italic" hint. Detect
+        // that normalized shear as well as the older scale-ratio signal.
+        skewed:
+          Math.abs(c / (d || 1)) > 0.06 ||
+          Math.abs(b / (a || 1)) > 0.06 ||
+          Math.abs(a / (d || 1) - 1) > 0.02,
         color: colorForRange(
           glyphColors,
           glyphCursor,
